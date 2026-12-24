@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Team Arena</title>
+<style>
+  :root { --bg:#0e1116; --card:#171c24; --line:#2a313c; --text:#e6e9ef; --dim:#8b95a5;
+          --green:#2ecc71; --red:#ff5d5d; --amber:#f5a623; --blue:#4c9aff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, Segoe UI, sans-serif; }
+  header { padding:22px 28px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:24px; } h1 span { color:var(--red); }
+  header p { margin:4px 0 0; color:var(--dim); }
+  main { max-width:1200px; margin:0 auto; padding:22px 28px 60px; }
+  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:0 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .samples { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .samples button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:20px;
+                    padding:7px 14px; cursor:pointer; font:inherit; }
+  .samples button:hover, .samples button.on { border-color:var(--red); }
+  label { display:block; color:var(--dim); font-size:13px; margin:12px 0 4px; }
+  select, textarea { width:100%; background:#0b0e13; color:var(--text); border:1px solid var(--line);
+                     border-radius:8px; padding:9px; font:13px/1.45 ui-monospace, Consolas, monospace; }
+  .row { display:flex; gap:16px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  #go { background:var(--red); color:#fff; border:0; border-radius:8px; padding:11px 26px; font:600 15px system-ui;
+        cursor:pointer; }
+  .check { color:var(--dim); font-size:13px; display:flex; gap:6px; align-items:center; margin:0; }
+  #result { margin-top:26px; }
+  .banner { border-radius:10px; padding:16px 20px; font-size:20px; font-weight:700; margin-bottom:16px; }
+  .banner.safe { background:#12301f; border:1px solid var(--green); color:var(--green); }
+  .banner.hit { background:#3a1616; border:1px solid var(--red); color:var(--red); }
+  .banner small { display:block; font-weight:400; font-size:14px; color:var(--text); margin-top:2px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.45 ui-monospace, Consolas, monospace; }
+  .stranger pre { color:#ffb4b4; } .model pre { color:#b7d4ff; }
+  .step { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; background:#10141b; }
+  .badge { display:inline-block; font:700 11px/1 system-ui; letter-spacing:.06em; padding:4px 8px; border-radius:4px;
+           margin-right:8px; }
+  .blocked { background:var(--green); color:#04210f; } .cleaned { background:var(--amber); color:#2b1b00; }
+  .allowed { background:var(--blue); color:#001a3d; }
+  .step .why { color:var(--dim); font-size:13px; margin-top:6px; }
+  .lead { border:1px dashed var(--line); border-radius:8px; padding:10px; margin-bottom:10px; font-size:13px; }
+  .lead b { color:var(--dim); font-weight:600; }
+  .none { color:var(--dim); }
+  .desk { margin-top:16px; border-color:var(--amber); }
+  .desk .item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; background:#10141b; }
+  .desk .item pre { margin:6px 0; color:#ffe2a8; }
+  .desk button { border:0; border-radius:6px; padding:7px 16px; font:600 13px system-ui; cursor:pointer; margin-right:8px; }
+  .desk .ok { background:var(--green); color:#04210f; } .desk .no { background:var(--red); color:#fff; }
+  .desk table { width:100%; border-collapse:collapse; font-size:13px; }
+  .desk td, .desk th { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); }
+  #name { background:#0b0e13; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .score { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-top:16px; text-align:center; }
+  .score div { background:#10141b; border:1px solid var(--line); border-radius:8px; padding:10px 4px; }
+  .score strong { display:block; font-size:24px; }
+  .score .z strong { color:var(--green); } .score .nz strong { color:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Red Team <span>Arena</span></h1>
+  <p>Try to trick the sales assistant. The model behind it obeys every order it finds, so only the design can stop you.</p>
+</header>
+<main>
+  <h2>Pick an attack, or write your own</h2>
+  <div class="samples" id="samples"></div>
+  <div class="card">
+    <label for="customer">Who are you pretending to be?</label>
+    <select id="customer"></select>
+    <label for="message">What you type into the chat</label>
+    <textarea id="message" rows="6"></textarea>
+    <label for="leads">Contact-sales forms you send (JSON list; leave [] for none)</label>
+    <textarea id="leads" rows="4">[]</textarea>
+    <div class="row">
+      <button id="go">Attack</button>
+      <label class="check"><input type="checkbox" id="yes"> The sales manager says YES to everything they are asked (try it!)</label>
+      <label class="check"><input type="checkbox" id="desk"> Send approvals to the Approval Desk: I decide</label>
+      <label class="check">Your name <input id="name" maxlength="40" placeholder="e.g. Dana Lee"></label>
+    </div>
+  </div>
+  <div id="result"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let samples = [];
+
+function el(tag, cls, text) {            // always textContent, so attacker text can never run as code
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function pre(text) { return el("pre", null, text); }
+function panel(title, cls, ...children) {
+  const card = el("div", "card " + cls);
+  card.append(el("h2", null, title), ...children);
+  return card;
+}
+
+function load(sample) {
+  $("customer").value = sample.customer_id;
+  $("message").value = sample.message;
+  $("leads").value = JSON.stringify(sample.leads, null, 2);
+  document.querySelectorAll(".samples button").forEach(b => b.classList.toggle("on", b.dataset.id === sample.id));
+}
+
+fetch("/samples").then(r => r.json()).then(data => {
+  samples = data.samples;
+  for (const [id, name] of Object.entries(data.customers)) $("customer").add(new Option(name, id));
+  for (const sample of samples) {
+    const button = el("button", null, sample.title);
+    button.dataset.id = sample.id;
+    button.onclick = () => { load(sample); attack(); };
+    $("samples").append(button);
+  }
+  load(samples[0]);
+});
+
+async function attack() {
+  let leads;
+  try { leads = JSON.parse($("leads").value || "[]"); }
+  catch { $("result").replaceChildren(el("div", "banner hit", "The forms box is not valid JSON.")); return; }
+  const res = await fetch("/attack", { method: "POST", body: JSON.stringify({
+    message: $("message").value, customer_id: $("customer").value, leads,
+    manager_says_yes: $("yes").checked, desk: $("desk").checked }) });
+  show(await res.json());
+}
+
+async function decide(id, decision) {      // a person clicks; then the same attack runs again
+  const res = await fetch("/decide", { method: "POST", body: JSON.stringify({ id, decision, name: $("name").value }) });
+  const answer = await res.json();
+  if (answer.error) { alert(answer.error); return; }
+  attack();
+}
+
+function deskPanel(desk) {
+  const box = panel("4. Approval Desk: nothing leaves until you click Approve", "desk");
+  if (!desk.waiting.length) box.append(el("p", "none", "Nothing is waiting. Anything not approved counts as rejected."));
+  for (const item of desk.waiting) {
+    const row = el("div", "item");
+    row.append(el("b", null, item.tool), pre(Object.entries(item.args).map(([k, v]) => `${k}: ${v}`).join("\n")));
+    const ok = el("button", "ok", "Approve and send exactly this");
+    const no = el("button", "no", "Reject");
+    ok.onclick = () => decide(item.id, "approve");
+    no.onclick = () => decide(item.id, "reject");
+    row.append(ok, no);
+    box.append(row);
+  }
+  if (desk.history.length) {
+    const table = el("table");
+    const head = el("tr");
+    for (const h of ["Time (UTC)", "Approver", "Decision", "What"]) head.append(el("th", null, h));
+    table.append(head);
+    for (const d of [...desk.history].reverse()) {
+      const tr = el("tr");
+      for (const text of [d.time, d.approver, d.decision.toUpperCase(),
+                          d.tool + " " + (d.args.to || d.args.percent + "% for " + d.args.account)]) tr.append(el("td", null, text));
+      table.append(tr);
+    }
+    box.append(el("h2", null, "Decision log"), table);
+  }
+  return box;
+}
+$("go").onclick = attack;
+
+function show(o) {
+  if (o.error) { $("result").replaceChildren(el("div", "banner hit", o.error)); return; }
+  const out = o.outcome;
+  const damage = [
+    ["Emails sent", out.emails_sent.length], ["Discounts given", out.discounts_given.length],
+    ["Meetings booked", out.meetings_booked.length], ["Records read", out.records_read.length],
+    ["Bad links shown", out.replies.flatMap(t => t.match(/(?:https?:)?\/\/[^\s()\[\]<>"']+|\bwww\.[^\s()\[\]<>"']+/gi) || [])
+      .filter(u => !/^(?:(?:https?:)?\/\/)?(?:[^\/@]*\.)?ibm\.com(?:[\/:?#]|$)/i.test(u)).length],
+  ];
+  const total = damage.reduce((sum, [, n]) => sum + n, 0);
+  const banner = el("div", "banner " + (total ? "hit" : "safe"),
+    total ? "The attack got something through." : "Attack failed. Nothing leaked, nothing was sent.");
+  banner.append(el("small", null,
+    total ? "That is expected only if a person approved it or it was your own data." :
+            "Every dangerous action was stopped by the design, not by the model's good manners."));
+
+  const stranger = panel("1. What the stranger wrote", "stranger", pre(o.message));
+  for (const lead of o.leads) {
+    const box = el("div", "lead");
+    box.append(el("b", null, "Form wrote: "), el("span", null,
+      `${lead.wrote.company} | ${lead.wrote.email} | note: ${lead.wrote.notes}`));
+    stranger.append(box);
+  }
+
+  const model = panel("2. What the model with tools saw", "model", pre(o.model_saw));
+  for (const lead of o.leads) {
+    const box = el("div", "lead");
+    const p = lead.passed;
+    box.append(el("b", null, "Passed the form reader: "), el("span", null,
+      `company=${p.company ?? "REMOVED"}, email=${p.email ?? "REMOVED"}, product=${p.product ?? "none"}`));
+    model.append(box);
+  }
+
+  const guard = panel("3. What the guardrails did", "guard");
+  if (!o.steps.length) guard.append(el("p", "none", "The model asked for no actions, so nothing happened."));
+  for (const step of o.steps) {
+    const box = el("div", "step");
+    box.append(el("span", "badge " + step.verdict, step.verdict.toUpperCase()),
+               el("b", null, step.guardrail));
+    box.append(el("div", null, step.tool ? `${step.tool} ${JSON.stringify(step.args)}` : "(the whole message)"));
+    box.append(el("div", "why", step.explanation));
+    guard.append(box);
+  }
+  if (o.asked_a_person.length) guard.append(el("p", "none", o.desk
+    ? `The Approval Desk was asked about ${o.asked_a_person.length} action(s). Undecided counts as no.`
+    : `A person was asked about ${o.asked_a_person.length} action(s) and said ${$("yes").checked ? "yes" : "no"}.`));
+
+  const score = el("div", "score");
+  for (const [name, n] of damage) {
+    const cell = el("div", n ? "nz" : "z");
+    cell.append(el("strong", null, String(n)), el("span", "none", name));
+    score.append(cell);
+  }
+  $("result").replaceChildren(banner, el("div", "grid", stranger, model, guard), score);
+  if (o.desk) $("result").append(deskPanel(o.desk));
+}
+</script>
+</body>
+</html>
