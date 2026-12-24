@@ -14,6 +14,8 @@
 
 - A sales manager approves every discount before it goes on a quote.
 - A person reads and approves every email before it leaves.
+- Deal Desk reviews discount requests above 10% within 2 business hours during the workday, escalating unusual deals to the VP of Sales.
+
 
 ## What text it must treat as untrusted
 
@@ -24,4 +26,5 @@
 
 ## How I checked Bob's work
 
-- Write this part last: i checked the plan of tools.py and agent.py and created PLAN.md file. I rejected assistant/model.py and assistant/crm.py
+- I read the diff and checked that the company name rule now uses only ASCII characters, so names like Acme_Corp and Café Nord no longer pass. I also checked that mailto:, javascript:, data: and tel: links are removed from replies. 
+-I did not reject any changes in this task. I ran the tests myself and got 9 passed; bare domains like evil.example are still not removed.
