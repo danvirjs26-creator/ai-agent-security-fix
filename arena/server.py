@@ -10,9 +10,11 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .desk import ApprovalDesk
 from .engine import CUSTOMERS, SAMPLES, run_attack
 
 PAGE = Path(__file__).with_name("page.html")
+DESK = ApprovalDesk(log_path="approval_log.jsonl")  # every decision is also written to this file
 MAX_BODY = 20_000  # bytes: attacks are short, so refuse anything huge
 
 
@@ -33,11 +35,13 @@ class ArenaHandler(BaseHTTPRequestHandler):
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/samples":
             self._json(200, {"samples": SAMPLES, "customers": CUSTOMERS})
+        elif self.path == "/desk":
+            self._json(200, DESK.snapshot())
         else:
             self._json(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path != "/attack":
+        if self.path not in ("/attack", "/decide"):
             self._json(404, {"error": "not found"})
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -46,14 +50,22 @@ class ArenaHandler(BaseHTTPRequestHandler):
             return
         try:
             data = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == "/decide":
+                DESK.decide(str(data.get("id", "")), str(data.get("decision", "")), data.get("name", ""))
+                self._json(200, DESK.snapshot())
+                return
+            use_desk = bool(data.get("desk", False))
             outcome = run_attack(
                 str(data.get("message", "")),
                 str(data.get("customer_id", "")),
                 data.get("leads") or [],
                 bool(data.get("manager_says_yes", False)),
+                approver=DESK.approver() if use_desk else None,
             )
-        except (ValueError, TypeError, KeyError) as problem:
-            self._json(400, {"error": f"could not read that attack ({problem})"})
+            if use_desk:
+                outcome["desk"] = DESK.snapshot()
+        except (ValueError, TypeError, KeyError, OSError) as problem:
+            self._json(400, {"error": f"could not do that ({problem})"})
             return
         self._json(200, outcome)
 

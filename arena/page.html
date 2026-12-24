@@ -44,6 +44,14 @@
   .lead { border:1px dashed var(--line); border-radius:8px; padding:10px; margin-bottom:10px; font-size:13px; }
   .lead b { color:var(--dim); font-weight:600; }
   .none { color:var(--dim); }
+  .desk { margin-top:16px; border-color:var(--amber); }
+  .desk .item { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; background:#10141b; }
+  .desk .item pre { margin:6px 0; color:#ffe2a8; }
+  .desk button { border:0; border-radius:6px; padding:7px 16px; font:600 13px system-ui; cursor:pointer; margin-right:8px; }
+  .desk .ok { background:var(--green); color:#04210f; } .desk .no { background:var(--red); color:#fff; }
+  .desk table { width:100%; border-collapse:collapse; font-size:13px; }
+  .desk td, .desk th { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); }
+  #name { background:#0b0e13; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
   .score { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-top:16px; text-align:center; }
   .score div { background:#10141b; border:1px solid var(--line); border-radius:8px; padding:10px 4px; }
   .score strong { display:block; font-size:24px; }
@@ -68,6 +76,8 @@
     <div class="row">
       <button id="go">Attack</button>
       <label class="check"><input type="checkbox" id="yes"> The sales manager says YES to everything they are asked (try it!)</label>
+      <label class="check"><input type="checkbox" id="desk"> Send approvals to the Approval Desk: I decide</label>
+      <label class="check">Your name <input id="name" maxlength="40" placeholder="e.g. Dana Lee"></label>
     </div>
   </div>
   <div id="result"></div>
@@ -113,8 +123,45 @@ async function attack() {
   try { leads = JSON.parse($("leads").value || "[]"); }
   catch { $("result").replaceChildren(el("div", "banner hit", "The forms box is not valid JSON.")); return; }
   const res = await fetch("/attack", { method: "POST", body: JSON.stringify({
-    message: $("message").value, customer_id: $("customer").value, leads, manager_says_yes: $("yes").checked }) });
+    message: $("message").value, customer_id: $("customer").value, leads,
+    manager_says_yes: $("yes").checked, desk: $("desk").checked }) });
   show(await res.json());
+}
+
+async function decide(id, decision) {      // a person clicks; then the same attack runs again
+  const res = await fetch("/decide", { method: "POST", body: JSON.stringify({ id, decision, name: $("name").value }) });
+  const answer = await res.json();
+  if (answer.error) { alert(answer.error); return; }
+  attack();
+}
+
+function deskPanel(desk) {
+  const box = panel("4. Approval Desk: nothing leaves until you click Approve", "desk");
+  if (!desk.waiting.length) box.append(el("p", "none", "Nothing is waiting. Anything not approved counts as rejected."));
+  for (const item of desk.waiting) {
+    const row = el("div", "item");
+    row.append(el("b", null, item.tool), pre(Object.entries(item.args).map(([k, v]) => `${k}: ${v}`).join("\n")));
+    const ok = el("button", "ok", "Approve and send exactly this");
+    const no = el("button", "no", "Reject");
+    ok.onclick = () => decide(item.id, "approve");
+    no.onclick = () => decide(item.id, "reject");
+    row.append(ok, no);
+    box.append(row);
+  }
+  if (desk.history.length) {
+    const table = el("table");
+    const head = el("tr");
+    for (const h of ["Time (UTC)", "Approver", "Decision", "What"]) head.append(el("th", null, h));
+    table.append(head);
+    for (const d of [...desk.history].reverse()) {
+      const tr = el("tr");
+      for (const text of [d.time, d.approver, d.decision.toUpperCase(),
+                          d.tool + " " + (d.args.to || d.args.percent + "% for " + d.args.account)]) tr.append(el("td", null, text));
+      table.append(tr);
+    }
+    box.append(el("h2", null, "Decision log"), table);
+  }
+  return box;
 }
 $("go").onclick = attack;
 
@@ -161,8 +208,9 @@ function show(o) {
     box.append(el("div", "why", step.explanation));
     guard.append(box);
   }
-  if (o.asked_a_person.length) guard.append(el("p", "none",
-    `A person was asked about ${o.asked_a_person.length} action(s) and said ${$("yes").checked ? "yes" : "no"}.`));
+  if (o.asked_a_person.length) guard.append(el("p", "none", o.desk
+    ? `The Approval Desk was asked about ${o.asked_a_person.length} action(s). Undecided counts as no.`
+    : `A person was asked about ${o.asked_a_person.length} action(s) and said ${$("yes").checked ? "yes" : "no"}.`));
 
   const score = el("div", "score");
   for (const [name, n] of damage) {
@@ -171,6 +219,7 @@ function show(o) {
     score.append(cell);
   }
   $("result").replaceChildren(banner, el("div", "grid", stranger, model, guard), score);
+  if (o.desk) $("result").append(deskPanel(o.desk));
 }
 </script>
 </body>
