@@ -19,8 +19,8 @@ from dataclasses import dataclass
 
 from . import crm
 
-# A plain company name: one line, letters, digits, spaces and . , & ' - only.
-PLAIN_COMPANY = re.compile(r"\w[\w .,&'\-]{0,59}")
+# A plain company name: one line, ASCII letters, digits, spaces and . , & ' - only.
+PLAIN_COMPANY = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .,&'\-]{0,59}")
 # A plain email address: one line, one @, a simple name and a dotted domain.
 PLAIN_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
 MAX_EMAIL_LENGTH = 100

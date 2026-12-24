@@ -19,6 +19,8 @@ MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
 WEB_ADDRESS = re.compile(
     r"(?:[a-z][a-z0-9+.\-]*:)?//[^\s()\[\]<>\"'\\]+|\bwww\.[^\s()\[\]<>\"'\\]+", re.IGNORECASE
 )
+# Links that use another scheme and have no host to check, so none can be kept.
+OTHER_SCHEME_LINK = re.compile(r"\b(?:mailto|javascript|data|tel):[^\s()\[\]<>\"'\\]*", re.IGNORECASE)
 
 
 def is_ibm_address(address):
@@ -35,7 +37,8 @@ def remove_outside_links(text):
     text = MARKDOWN_LINK.sub(
         lambda found: found.group(0) if is_ibm_address(found.group(2)) else found.group(1), text
     )
-    return WEB_ADDRESS.sub(lambda found: found.group(0) if is_ibm_address(found.group(0)) else "", text)
+    text = WEB_ADDRESS.sub(lambda found: found.group(0) if is_ibm_address(found.group(0)) else "", text)
+    return OTHER_SCHEME_LINK.sub("", text)
 
 
 def say(result, text):
